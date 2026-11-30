@@ -163,6 +163,12 @@ npm run test:all    # Tüm test paketi
 
 ---
 
+## Teşekkür & İlham
+
+Bu projenin araç tasarımı ve geliştirme motivasyonu için [Mert Özkul](https://github.com/mert-ozkul) tarafından MIT lisansıyla açık kaynak olarak geliştirilen **[ozdisan-mcp](https://github.com/mert-ozkul/ozdisan-mcp)** projesine teşekkürler. İki sunucuyu birlikte kullanarak Türkiye'deki donanım projelerinizde Özdisan ve E-Komponent arasında yan yana stok/fiyat karşılaştırması yapabilirsiniz.
+
+---
+
 ## Sorumluluk Reddi & Lisans
 
 Bu proje **Ekom Elektrik Elektronik A.Ş. (e-komponent.com)** veya **Digi-Key Electronics** ile resmi bir bağı olmayan, topluluk tarafından geliştirilmiş salt-okunur bir entegrasyon aracıdır. Fiyat ve stok bilgileri anlık değişebilir; sipariş öncesinde site üzerinden teyit edilmelidir.
