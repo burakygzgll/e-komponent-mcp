@@ -1,0 +1,65 @@
+{
+  "name": "e-komponent-mcp",
+  "version": "0.1.0",
+  "description": "E-Komponent (e-komponent.com) elektronik komponent kataloğu için yerel çalışan MCP sunucusu: parça arama, kategori gezme, filtreleme, ürün detayı, stok/fiyat kırılımları, BOM kontrolü ve datasheet indirme/okuma.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "e-komponent",
+    "ekomponent",
+    "elektronik",
+    "komponent",
+    "electronic-components",
+    "datasheet",
+    "pcb",
+    "bom",
+    "digikey-turkey",
+    "claude",
+    "cursor",
+    "antigravity"
+  ],
+  "license": "MIT",
+  "author": "Burak (@burakygzgll)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/burakygzgll/e-komponent-mcp.git"
+  },
+  "homepage": "https://github.com/burakygzgll/e-komponent-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/burakygzgll/e-komponent-mcp/issues"
+  },
+  "type": "module",
+  "bin": {
+    "e-komponent-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run tests/unit",
+    "test:e2e": "npm run build && vitest run tests/e2e",
+    "test:all": "npm run build && vitest run",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "cheerio": "^1.0.0",
+    "unpdf": "^1.4.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  }
+}
