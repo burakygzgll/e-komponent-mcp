@@ -1,34 +1,66 @@
+<div align="center">
+
 # e-komponent-mcp
 
-[![Node.js](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](https://nodejs.org/)
-[![MCP](https://img.shields.io/badge/MCP-Stdio-blue.svg)](https://modelcontextprotocol.io/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+**Local, open-source Model Context Protocol (MCP) server for the [e-komponent.com](https://www.e-komponent.com/) (Ekom Elektrik / Digi-Key Turkey partner) electronic component catalog.**
 
-**[e-komponent.com](https://www.e-komponent.com/)** (Ekom Elektrik Elektronik A.Ş. / Digi-Key Türkiye partneri) elektronik komponent kataloğu için yerel çalışan, açık kaynaklı **Model Context Protocol (MCP)** sunucusu.
+[English](README.md) · [Türkçe](README.tr.md)
 
-Yapay zekâ asistanınızın (Antigravity, Claude Desktop, Cursor, Windsurf vb.) doğrudan e-komponent.com üzerinden parça aramasını, stok/fiyat kırılımı ve tedarik süresi kontrol etmesini, kategori ve marka bazlı filtreleme yapmasını, BOM maliyeti çıkarmasını ve PDF datasheet okuyarak pinout/limit kontrolü yapmasını sağlar.
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![MCP](https://img.shields.io/badge/MCP-Stdio-007ACC?style=flat-square)](https://modelcontextprotocol.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
 
----
-
-## Neden `e-komponent-mcp`?
-
-- **Türkiye'den donanım tasarımı için pratik:** e-komponent.com üzerinde listelenen TL fiyatları gümrük, yurtdışı kargo ve KDV dahil nihai birim fiyatları yansıtır; sunucu hem bu nihai TL fiyatını hem de ham döviz (+KDV) bilgisini ayrı alanlarda verir.
-- **Yerel ve yurtdışı stok ayrımı:** Parçanın yerel stokta mı yoksa yurtdışı (Digi-Key vb.) tedarikte mi olduğunu ve tahmini tedarik süresini açıkça raporlar.
-- **Tek seferde BOM kontrolü:** KiCad veya şemadan çıkardığınız malzeme listesini topluca sorgulayabilir, [ozdisan-mcp](https://github.com/mert-ozkul/ozdisan-mcp) ile birlikte kullanarak iki tedarikçi arasında anında fiyat/stok karşılaştırması yapabilirsiniz.
-- **Doğrudan PDF datasheet okuma:** Ürün sayfasındaki datasheet bağlantısını yerel diske önbellekler (`unpdf` ile) ve pin dizilimi, mutlak maksimum değerler veya tipik uygulama devresi gibi bölümleri doğrudan sohbet içine çeker.
-- **Nazik ve hızlı:** Eşzamanlılık sınırı (varsayılan max 3 istek), istekler arası bekleme, otomatik yeniden deneme ve bellek içi TTL önbellek (kategori ağacı 1 saat, ürün/arama 5 dk) ile siteyi yormadan çalışır.
+</div>
 
 ---
 
-## Gereksinimler
+<details>
+<summary><b>Table of Contents</b></summary>
 
-- **Node.js 22** veya üzeri (`node --version` ile kontrol edebilirsiniz)
+- [Overview](#overview)
+- [Why `e-komponent-mcp`?](#why-e-komponent-mcp)
+- [Architecture](#architecture)
+- [Prerequisites & Installation](#prerequisites--installation)
+- [Client Configuration](#client-configuration)
+- [Available Tools (10 Tools)](#available-tools-10-tools)
+- [Example Prompts](#example-prompts)
+- [Pricing, VAT & Stock Notes](#pricing-vat--stock-notes)
+- [Environment Variables](#environment-variables)
+- [Repository Structure](#repository-structure)
+- [Development & Testing](#development--testing)
+- [Acknowledgments](#acknowledgments)
+- [Disclaimer & License](#disclaimer--license)
+- [Contact](#contact)
 
----
+</details>
 
-## Kurulum
+## Overview
 
-### 1. Kaynaktan Kurulum
+`e-komponent-mcp` enables AI assistants (Antigravity, Claude Desktop, Cursor, Windsurf, etc.) to search electronic parts directly on **e-komponent.com**, check local vs. international stock, pricing tiers, and lead times, filter by category/brand/specs, cost entire BOMs in one call, and download + parse PDF datasheets for pinouts and absolute maximum ratings.
+
+## Why `e-komponent-mcp`?
+
+- **Landed TRY pricing for hardware design in Turkey:** Prices listed on e-komponent.com include customs, international shipping, and VAT; the server exposes both the final TRY unit price and the raw foreign-currency (+VAT) reference price in separate fields.
+- **Local vs. international stock separation:** Clearly distinguishes local warehouse stock from international (e.g. Digi-Key) supply and reports estimated lead times.
+- **One-shot BOM auditing:** Query full KiCad/schematic BOMs in bulk and pair with [ozdisan-mcp](https://github.com/mert-ozkul/ozdisan-mcp) for instant side-by-side distributor price and stock comparisons.
+- **Direct PDF datasheet inspection:** Caches product datasheet PDFs locally and extracts pinouts, absolute maximum ratings, or typical application circuits directly into chat via `unpdf`.
+- **Polite & resilient:** Enforces concurrency limits (default max 3 requests), inter-request delays, automatic retries on `429`/`5xx`, and in-memory TTL caching (1 h category tree, 5 min search/product).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    AI["AI Client (Antigravity / Claude / Cursor)"] <-->|"MCP Stdio (JSON-RPC)"| SRV["e-komponent-mcp Server (Zod + 10 Tools)"]
+    SRV --> HTTP["Rate-Limited HTTP Client (Retry + TTL Cache)"]
+    HTTP --> WEB["e-komponent.com Catalog & JSON APIs"]
+    SRV --> PDF["PDF Downloader & unpdf Text Extractor"]
+    PDF --> CACHE["Local Datasheet Cache"]
+```
+
+## Prerequisites & Installation
+
+- **Node.js 22** or newer (`node --version`)
 
 ```bash
 git clone https://github.com/burakygzgll/e-komponent-mcp.git
@@ -37,140 +69,129 @@ npm install
 npm run build
 ```
 
-Derleme sonrasında giriş noktası `dist/index.js` dosyasıdır.
+After building, the server entry point is `dist/index.js`.
 
-### 2. İstemci Yapılandırması
+## Client Configuration
 
-#### Antigravity
-`~/.gemini/config/mcp_config.json` (Windows'ta `C:\Users\<Kullanici>\.gemini\config\mcp_config.json`) dosyasındaki `mcpServers` bloğuna ekleyin:
+### Antigravity
+Add the following block to `mcpServers` in `~/.gemini/config/mcp_config.json` (on Windows: `C:\Users\<User>\.gemini\config\mcp_config.json`):
 
 ```json
 {
   "mcpServers": {
     "e-komponent": {
       "command": "node",
-      "args": ["C:\\tam\\yol\\e-komponent-mcp\\dist\\index.js"]
+      "args": ["C:\\full\\path\\to\\e-komponent-mcp\\dist\\index.js"]
     }
   }
 }
 ```
 
-#### Claude Desktop
+### Claude Desktop
 - **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`
 - **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
 
-Aynı `mcpServers` bloğunu ekleyip Claude Desktop'ı tamamen kapatıp yeniden açın.
+Add the same `mcpServers` block, then fully quit and restart Claude Desktop.
 
-#### Cursor
-Global kullanım için `~/.cursor/mcp.json`, proje bazlı kullanım için `.cursor/mcp.json` dosyasına aynı bloğu ekleyin.
+### Cursor
+Add the same block to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project-scoped).
 
-*(Paket npm'e yayınlandığında `command: "npx"`, `args: ["-y", "e-komponent-mcp"]` şeklinde tek satırda da kullanılabilir.)*
+*(Once published to npm, it can also be invoked with `command: "npx"` and `args: ["-y", "e-komponent-mcp"]`.)*
 
----
+## Available Tools (10 Tools)
 
-## Araçlar (10 Araç)
-
-| Araç | Ne Yapar? | Başlıca Parametreler |
+| Tool | Description | Key Parameters |
 | :--- | :--- | :--- |
-| **`search_products`** | Parça kodu (MPN) veya anahtar kelimeyle arama yapar; kategori dağılımını da döndürür. | `query`, `category?`, `in_stock?`, `sort?`, `page?`, `page_size?` |
-| **`get_product`** | Tek bir ürünün tam detayını getirir (MPN, SKU, tedarikçi kodu, TL + döviz fiyat, kırılımlar, stok kaynağı, tedarik süresi, MOQ, teknik özellikler, datasheet URL). | `product` (MPN, slug veya tam URL) |
-| **`browse_categories`** | Ana kategorileri veya seçilen kategorinin alt kategorilerini listeler. | `parent?` |
-| **`search_categories`** | Anahtar kelimeyle kategori ağacında arama yapar. | `query`, `limit?` |
-| **`get_category_filters`** | Kategorideki alt kategorileri, markaları (ID + ürün sayısı), tedarikçileri, özellikleri ve min/max fiyat aralığını döndürür. | `category` |
-| **`filter_products`** | Kategori içinde marka, stok, fiyat aralığı ve sıralama ile ürünleri listeler. | `category`, `brand?`, `query?`, `in_stock?`, `min_price?`, `max_price?`, `sort?`, `page?`, `page_size?` |
-| **`compare_products`** | 2–5 ürünü fiyat, stok, tedarik süresi, kılıf/paketleme ve teknik özelliklerle yan yana karşılaştırır. | `products` (2–5 elemanlı dizi) |
-| **`check_bom`** | Malzeme listesini topluca sorgular; stok yeterliliği, MOQ, satır ve toplam maliyeti (KDV dahil TL) hesaplar. | `items?` (`[{ part, quantity, reference? }]`) veya `bom_text?` |
-| **`download_datasheet`** | Ürünün datasheet PDF'ini yerel diske indirir; zaten indirilmişse önbellekten döner. | `product?`, `url?`, `directory?`, `overwrite?` |
-| **`read_datasheet`** | İndirilen PDF içinden anahtar kelime araması (`search`) veya sayfa aralığı (`pages`) ile metin çıkarır. | `product?`, `url?`, `search?`, `pages?`, `max_chars?` |
+| **`search_products`** | Searches by MPN or keyword and returns matching items with category breakdown. | `query`, `category?`, `in_stock?`, `sort?`, `page?`, `page_size?` |
+| **`get_product`** | Returns full product details (MPN, SKU, supplier code, TRY + FX pricing, breaks, stock origin, lead time, MOQ, specs, datasheet URL). | `product` (MPN, slug, or full URL) |
+| **`browse_categories`** | Lists top-level categories or subcategories of a selected parent category. | `parent?` |
+| **`search_categories`** | Searches the category tree by keyword. | `query`, `limit?` |
+| **`get_category_filters`** | Returns subcategories, brands (ID + count), suppliers, specs, and min/max price bounds for a category. | `category` |
+| **`filter_products`** | Filters products within a category by brand, stock, price range, and sort order. | `category`, `brand?`, `query?`, `in_stock?`, `min_price?`, `max_price?`, `sort?`, `page?`, `page_size?` |
+| **`compare_products`** | Compares 2–5 products side-by-side by price, stock, lead time, package, and technical specs. | `products` (array of 2–5 items) |
+| **`check_bom`** | Audits a BOM in bulk; evaluates stock sufficiency, MOQ, line totals, and total landed TRY cost. | `items?` (`[{ part, quantity, reference? }]`) or `bom_text?` |
+| **`download_datasheet`** | Downloads a product's datasheet PDF to disk; returns cached file if already present. | `product?`, `url?`, `directory?`, `overwrite?` |
+| **`read_datasheet`** | Extracts text from a downloaded PDF by keyword search (`search`) or page range (`pages`). | `product?`, `url?`, `search?`, `pages?`, `max_chars?` |
 
----
+## Example Prompts
 
-## Örnek Kullanım İstemleri
+- **Part search & detail:**
+  > *"Search `STM32F103` on e-komponent and list in-stock LQFP packages sorted by price."*
+- **Datasheet extraction:**
+  > *"Download the datasheet for `STM32F103VBT7` and summarize its `absolute maximum ratings` and `pinout`."*
+- **Side-by-side comparison:**
+  > *"Compare `STM32F103VBT7` and `STM32F103RCT6` on e-komponent by price, stock, and key specs."*
+- **Bulk BOM check:**
+  > *"Check this BOM on e-komponent: `STM32F103VBT7:2, AMS1117-3.3:10, NE555DR:5`. Tabulate total cost and lead times."*
+- **Cross-supplier comparison (with `ozdisan-mcp`):**
+  > *"Query this board's BOM on both Ozdisan and e-komponent and show the optimal supplier per line item."*
 
-Kurulumdan sonra yapay zekâ asistanınıza doğrudan şu şekilde sorular sorabilirsiniz:
+## Pricing, VAT & Stock Notes
 
-- **Parça arama & detay:**
-  > *"e-komponent'te `STM32F103` araması yap, stokta olan LQFP kılıflı modelleri fiyat sırasıyla listele."*
-- **Datasheet okuma:**
-  > *"`STM32F103VBT7` için datasheet'i indir ve `absolute maximum ratings` ile `pinout` sayfalarını özetle."*
-- **Karşılaştırma:**
-  > *"`STM32F103VBT7` ile `STM32F103RCT6` ürünlerini e-komponent üzerinden fiyat, stok ve teknik özellikleriyle karşılaştır."*
-- **Toplu BOM kontrolü:**
-  > *"Şu BOM listesini e-komponent'te kontrol et: `STM32F103VBT7:2, AMS1117-3.3:10, NE555DR:5`. Toplam maliyet ve tedarik sürelerini tablo yap."*
-- **Tedarikçi karşılaştırması (`ozdisan-mcp` ile birlikte):**
-  > *"Bu kartın BOM'unu hem Özdisan hem e-komponent üzerinde sorgula; hangi parçayı nereden almak daha avantajlı göster."*
+- **`price.priceTry`:** Final landed TRY unit price including VAT, customs, and international shipping (`vatIncludedInTry: true`).
+- **`price.rawPrice` / `rawCurrency`:** Raw foreign-currency reference price excluding VAT (e.g., `13.36 USD`).
+- **`stock.stockOrigin`:** One of `local`, `international` (e.g., Digi-Key), `out_of_stock`, or `unknown`.
+- **`stock.leadTime`:** Estimated dispatch/lead time reported on the site (e.g., `7 - 10 İş Günü`).
 
----
+## Environment Variables
 
-## Fiyat, KDV ve Stok Notları
+All environment variables are optional:
 
-- **`price.priceTry`:** Sitede gösterilen, KDV + gümrük + yurtdışı kargo dahil birim TL fiyatıdır (`vatIncludedInTry: true`).
-- **`price.rawPrice` / `rawCurrency`:** Ürünün ham döviz bazlı KDV hariç referans fiyatıdır (ör. `13.36 USD`).
-- **`stock.stockOrigin`:** `local` (yerel stok), `international` (yurtdışı / Digi-Key vb. stok), `out_of_stock` veya `unknown` değerlerinden birini alır.
-- **`stock.leadTime`:** Sitede belirtilen tahmini tedarik süresidir (ör. `7 - 10 İş Günü`).
-
----
-
-## Ortam Değişkenleri
-
-Tüm ayarlar opsiyoneldir:
-
-| Değişken | Varsayılan | Açıklama |
+| Variable | Default | Description |
 | :--- | :--- | :--- |
-| `EKOMPONENT_MAX_CONCURRENCY` | `3` | Aynı anda yürütülecek maksimum HTTP isteği |
-| `EKOMPONENT_MIN_DELAY_MS` | `150` | İstekler arası minimum bekleme süresi (ms) |
-| `EKOMPONENT_TIMEOUT_MS` | `20000` | Tekil HTTP isteği zaman aşımı (ms) |
-| `EKOMPONENT_MAX_RETRIES` | `2` | 429 / 5xx / ağ hatalarında yeniden deneme sayısı |
-| `EKOMPONENT_DOWNLOAD_DIR` | `~/Downloads/ekomponent-datasheets` | İndirilen datasheet PDF'lerinin kaydedileceği klasör |
+| `EKOMPONENT_MAX_CONCURRENCY` | `3` | Maximum concurrent HTTP requests |
+| `EKOMPONENT_MIN_DELAY_MS` | `150` | Minimum delay between requests (ms) |
+| `EKOMPONENT_TIMEOUT_MS` | `20000` | Single HTTP request timeout (ms) |
+| `EKOMPONENT_MAX_RETRIES` | `2` | Retry count on `429` / `5xx` / network errors |
+| `EKOMPONENT_DOWNLOAD_DIR` | `~/Downloads/ekomponent-datasheets` | Local directory for cached datasheet PDFs |
 
----
-
-## Proje Yapısı
+## Repository Structure
 
 ```text
 e-komponent-mcp/
+├── README.md                    # English documentation
+├── README.tr.md                 # Turkish documentation
+├── LICENSE                      # MIT License
 ├── src/
-│   ├── index.ts                 # MCP Stdio sunucu giriş noktası
-│   ├── config.ts                # Zaman aşımı, cache TTL ve varsayılan ayarlar
-│   ├── types/index.ts           # Veri modelleri
+│   ├── index.ts                 # MCP Stdio server entry point
+│   ├── config.ts                # Timeouts, cache TTLs, and defaults
+│   ├── types/index.ts           # TypeScript data models
 │   ├── client/
-│   │   ├── http.ts              # Eşzamanlılık sınırlı, retry + TTL önbellekli HTTP istemcisi
-│   │   └── ekomponent.ts        # Katalog, filtre, BOM ve datasheet iş akışları
+│   │   ├── http.ts              # Concurrency-limited, retry + TTL-cached HTTP client
+│   │   └── ekomponent.ts        # Catalog, filter, BOM, and datasheet workflows
 │   ├── parsers/
-│   │   ├── search.ts            # Ürün listeleme & Türkçe sayı/fiyat ayrıştırıcı
-│   │   ├── product.ts           # JSON-LD + teknik özellikler + stok/fiyat + datasheet ayrıştırıcı
-│   │   ├── category.ts          # T-Soft kategori ağacı ve filtre JSON ayrıştırıcı
-│   │   └── datasheet.ts         # PDF indirme, güvenli yol kontrolü ve unpdf metin çıkarımı
-│   └── tools/register.ts        # 10 MCP aracının Zod şemaları ve kayıtları
+│   │   ├── search.ts            # Product listing & Turkish number/price parser
+│   │   ├── product.ts           # JSON-LD + specs + stock/price + datasheet parser
+│   │   ├── category.ts          # T-Soft category tree & filter JSON parser
+│   │   └── datasheet.ts         # PDF downloader, safe path checks & unpdf extraction
+│   └── tools/register.ts        # Zod schemas & registration for all 10 MCP tools
 └── tests/
-    ├── fixtures/                # Offline unit testler için örnek HTML/JSON çıktıları
-    ├── unit/parsers.test.ts     # Ayrıştırıcı, cache ve rate-limiter testleri
-    └── e2e/mcp.e2e.test.ts      # Canlı Stdio MCP el sıkışma, arama ve BOM testi
+    ├── fixtures/                # Offline HTML/JSON fixtures for unit tests
+    ├── unit/parsers.test.ts     # Parser, cache, and rate-limiter unit tests
+    └── e2e/mcp.e2e.test.ts      # Live Stdio MCP handshake, search, and BOM test
 ```
 
----
-
-## Geliştirme ve Test
+## Development & Testing
 
 ```bash
-npm run dev         # tsx ile geliştirme modunda çalıştır
-npm run typecheck   # TypeScript strict tip kontrolü
-npm run build       # dist/ çıktısını derle
-npm test            # Offline fixture tabanlı unit testler
-npm run test:e2e    # Derleme + canlı e-komponent.com MCP stdio testi
-npm run test:all    # Tüm test paketi
+npm run dev         # Run in development mode with tsx
+npm run typecheck   # Strict TypeScript type check
+npm run build       # Compile TypeScript to dist/
+npm test            # Offline fixture-based unit tests (Vitest)
+npm run test:e2e    # Build + live e-komponent.com MCP stdio e2e test
+npm run test:all    # Full test suite
 ```
 
----
+## Acknowledgments
 
-## Teşekkür & İlham
+Inspired by **[ozdisan-mcp](https://github.com/mert-ozkul/ozdisan-mcp)** created by [Mert Özkul](https://github.com/mert-ozkul) under the MIT License. Running both servers together enables instant side-by-side component sourcing across Ozdisan and e-komponent for hardware projects in Turkey.
 
-Bu projenin araç tasarımı ve geliştirme motivasyonu için [Mert Özkul](https://github.com/mert-ozkul) tarafından MIT lisansıyla açık kaynak olarak geliştirilen **[ozdisan-mcp](https://github.com/mert-ozkul/ozdisan-mcp)** projesine teşekkürler. İki sunucuyu birlikte kullanarak Türkiye'deki donanım projelerinizde Özdisan ve E-Komponent arasında yan yana stok/fiyat karşılaştırması yapabilirsiniz.
+## Disclaimer & License
 
----
+This is an unofficial, read-only community integration tool with no official affiliation with **Ekom Elektrik Elektronik A.Ş. (e-komponent.com)** or **Digi-Key Electronics**. Prices and stock change dynamically; always verify on the website before ordering.
 
-## Sorumluluk Reddi & Lisans
+Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
 
-Bu proje **Ekom Elektrik Elektronik A.Ş. (e-komponent.com)** veya **Digi-Key Electronics** ile resmi bir bağı olmayan, topluluk tarafından geliştirilmiş salt-okunur bir entegrasyon aracıdır. Fiyat ve stok bilgileri anlık değişebilir; sipariş öncesinde site üzerinden teyit edilmelidir.
+## Contact
 
-[MIT Lisansı](./LICENSE) ile lisanslanmıştır.
+**Burak Yağız Güllü** — [LinkedIn](https://www.linkedin.com/in/gulluburakyagiz/) · [GitHub](https://github.com/burakygzgll) · `gulluburakyagiz@gmail.com`
